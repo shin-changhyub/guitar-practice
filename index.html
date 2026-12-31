@@ -118,6 +118,16 @@
   .memo { width: 100%; min-height: 54px; margin-top: 10px; font: inherit; font-size: 13px; color: var(--text); background: var(--bg);
           border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; resize: vertical; }
   .memo:focus { outline: none; border-color: var(--accent); }
+  .song-info { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 13px; color: var(--muted); }
+  .song-info select { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 7px; }
+  .song-info input { flex: 1; min-width: 180px; width: auto; padding: 5px 9px; }
+  .tech-item .find { float: right; }
+  .find-sec { margin: 10px 0 6px; font-size: 13px; color: var(--muted); }
+  .song-link { display: inline-block; text-decoration: none; color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; font-size: 13px; padding: 5px 10px; text-align: left; }
+  .song-link:hover { border-color: var(--muted); }
+  .song-link.mine { border-color: var(--accent); }
+  .chip small, .song-link small { opacity: .7; }
+  ol.list li .title small { display: block; color: var(--muted); font-size: 11px; font-weight: 400; margin-top: 2px; }
   .tech-card .hint { color: var(--muted); font-size: 13px; margin: 0; }
   kbd { background: var(--panel2); border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; font-size: 11px; }
 </style>
@@ -188,6 +198,11 @@
         <button class="small" id="techEditBtn">기법 선택</button>
       </div>
       <div id="techBody"></div>
+    </section>
+
+    <section class="tech-card" id="findCard">
+      <div class="tech-head"><h3>🔎 기법별 곡 찾기</h3></div>
+      <div id="findBody"></div>
     </section>
 
     <div class="notice" id="notice"></div>
@@ -276,6 +291,7 @@ async function fetchTitle(id) {
 // ---------- List rendering ----------
 const listEl = document.getElementById('list');
 function render() {
+  applyPresets();
   listEl.innerHTML = '';
   if (!state.items.length) {
     listEl.innerHTML = '<div class="empty">아직 등록된 영상이 없어요.<br>위에 유튜브 링크를 붙여넣고 <b>추가</b>를 누르세요.</div>';
@@ -298,6 +314,11 @@ function render() {
         <button class="small" data-act="del" title="삭제">✕</button>
       </span>`;
     li.querySelector('.title').textContent = it.title;
+    if (it.level) {
+      const lv = document.createElement('small');
+      lv.textContent = `난이도 ${it.level}/10`;
+      li.querySelector('.title').appendChild(lv);
+    }
     const r = songRatio(it, getRec(selDate, it.id));
     if (r !== null) {
       const dot = li.querySelector('.dot');
@@ -538,7 +559,7 @@ function hideNotice() { document.getElementById('notice').style.display = 'none'
 
 // keyboard shortcuts
 document.addEventListener('keydown', e => {
-  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT' || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key;
   if (k === 'n' || k === 'N') next();
   else if (k === 'p' || k === 'P') prev();
@@ -724,7 +745,7 @@ trackerEl.addEventListener('change', e => {
 
 // ---------- Playing techniques ----------
 const TECHNIQUES = [
-  { key: 'strum', name: '스트로크', desc: '피크나 손가락으로 여러 줄을 한 번에 위아래로 긁어 코드를 연주하는 주법.',
+  { key: 'strum', name: '스트로크 (리듬 스트로크)', desc: '피크나 손가락으로 여러 줄을 한 번에 위아래로 긁어 코드를 연주하는 주법.',
     tip: '팔은 박자에 맞춰 계속 위아래로 흔들고, 소리를 낼 때만 줄에 닿게(헛스윙) 하면 리듬이 안정돼요.' },
   { key: 'arpeggio', name: '아르페지오', desc: '코드를 잡은 채 줄을 하나씩 순서대로 튕겨 펼쳐서 연주하는 주법.',
     tip: '코드를 먼저 다 잡아 두고, 앞에 친 음이 끊기지 않고 계속 울리도록 손가락을 지판에 유지하세요.' },
@@ -758,20 +779,172 @@ const TECHNIQUES = [
     tip: '안 쓰는 손가락으로 다른 줄을 덮어 잡음을 막으세요. 오른손도 풀링 오프처럼 살짝 뜯으며 떼세요.' },
   { key: 'shuffle', name: '셔플 (스윙) 리듬', desc: '8분음표를 "따~다, 따~다"처럼 길게-짧게 튕기듯 연주하는 리듬. 블루스·컨트리에서 자주 써요.',
     tip: '한 박을 셋잇단음표 셋으로 나누고 1번째와 3번째만 친다고 생각하며 연습하세요.' },
+  { key: 'power', name: '파워코드', desc: '근음과 5음(필요하면 옥타브까지)만 눌러 두세 줄로 치는 코드. 록·펑크 리듬의 기본이에요. 악보 표기: C5, G5',
+    tip: '안 치는 줄은 검지 끝과 남는 부분으로 가볍게 덮어 잡음을 막으세요. 손 모양을 유지한 채 통째로 옮기는 연습을 하세요.' },
+  { key: 'change', name: '코드 전환', desc: '박자가 끊기지 않게 한 코드에서 다음 코드로 옮겨 잡는 기술.',
+    tip: '두 코드만 골라 느리게 반복하세요. 같은 자리에 남는 손가락은 떼지 말고, 나머지는 동시에 움직이세요.' },
+  { key: 'melody', name: '멜로디 피킹', desc: '노래의 멜로디나 짧은 선율을 한 음씩 또렷하게 치는 주법.',
+    tip: '먼저 멜로디를 입으로 불러 보고, 음 길이를 끝까지 채워 치세요.' },
+  { key: 'upstroke', name: '스카 업스트로크', desc: '박과 박 사이의 엇박("하나-앤, 둘-앤"의 "앤")에 업스트로크로 짧게 끊어 치는 주법. 스카·레게의 핵심이에요.',
+    tip: '발로 정박을 밟으며 다운은 헛스윙, 업만 소리 내세요. 1~3번 줄 위주로 가볍게 치세요.' },
+  { key: 'lhmute', name: '왼손 뮤트', desc: '줄을 누르던 왼손 힘을 살짝 빼서, 손은 줄에 댄 채 소리만 끊는 주법.',
+    tip: '손가락을 줄에서 떼면 개방현 소리가 나요. 친 직후 누르는 힘만 빼는 느낌으로 연습하세요.' },
+  { key: 'mute', name: '뮤트 (양손 잡음 제거)', desc: '치지 않는 줄이 울리지 않도록 오른손 손바닥과 왼손 남는 손가락으로 덮어 두는 기술.',
+    tip: '낮은 줄은 오른손, 높은 줄은 왼손 검지로 막는 게 기본이에요. 드라이브를 켜고 연습하면 잡음이 잘 들려요.' },
+  { key: 'staccato', name: '스타카토', desc: '음이나 코드를 원래 길이보다 짧게 끊어 치는 주법. 악보에서는 음표에 점을 찍어 표시해요.',
+    tip: '치는 순간보다 끊는 순간의 박자를 맞추는 데 집중하세요.' },
+  { key: 'fast', name: '빠른 피킹', desc: '빠른 템포에서 8분·16분음표를 고르게 이어 치는 기술.',
+    tip: '피크를 줄에 얕게 대고 손목만 작게 움직이세요. 팔에 힘이 들어가면 속도를 낮추고, 메트로놈을 5씩 올리세요.' },
+  { key: 'downpick', name: '다운 피킹', desc: '모든 음을 다운(↓)으로만 쳐서 힘 있고 고른 소리를 내는 주법.',
+    tip: '줄을 친 뒤 손을 크게 들지 말고 바로 제자리로 돌아오세요. 아프면 바로 쉬세요.' },
+  { key: 'gallop', name: '갤러핑', desc: '"따가닥, 따가닥" 말이 달리는 듯한 리듬(8분음표 1개 + 16분음표 2개)을 반복하는 주법.',
+    tip: '팜 뮤트와 함께 다운-다운-업 순서로 천천히 익히세요.' },
+  { key: 'lead', name: '리드 연주 (솔로)', desc: '반주 위에서 멜로디나 솔로를 앞에 나서서 연주하는 것. 벤딩·비브라토·레가토 등을 섞어 써요.',
+    tip: '한 번에 다 하지 말고 두 마디씩 나누세요. 구간 반복(A-B)과 0.75x 속도를 함께 쓰면 좋아요.' },
+  { key: 'leadpick', name: '리드 피킹', desc: '솔로나 단음 프레이즈를 피크로 또렷하게 치는 기술. 왼손 운지와 오른손 피킹의 타이밍이 맞아야 해요.',
+    tip: '네 음씩 묶어 첫 음에 악센트를 주면 양손 싱크를 맞추기 쉬워요.' },
+  { key: 'legato', name: '레가토', desc: '해머링 온과 풀링 오프를 이어서 피킹을 줄이고 음을 부드럽게 연결하는 주법.',
+    tip: '첫 음만 피킹하고 나머지는 왼손으로 내세요. 모든 음의 크기를 비슷하게 맞추는 게 목표예요.' },
+  { key: 'riff', name: '리프', desc: '곡을 대표하는 짧은 프레이즈를 반복해서 연주하는 것.',
+    tip: '원곡을 듣고 악센트와 쉼표 위치부터 익히세요. 반복해도 흔들리지 않는 게 중요해요.' },
+  { key: 'doublestop', name: '더블스톱', desc: '두 음을 동시에 쳐서 화음처럼 연주하는 주법.',
+    tip: '두 줄의 소리 크기를 같게 내세요. 손가락 하나로 두 줄을 누를 때는 마디를 평평하게 펴세요.' },
+  { key: 'cross', name: '현 이동', desc: '한 줄에서 다른 줄로 피크를 정확하게 옮겨 치는 기술.',
+    tip: '왼손 없이 개방현만으로 줄을 옮기는 연습부터 하세요. 줄 사이에서 피크를 낮게 유지하세요.' },
+  { key: 'octave', name: '옥타브 주법', desc: '한 옥타브 떨어진 같은 음 두 개를 동시에 치는 주법.',
+    tip: '두 음 사이의 줄은 검지 안쪽으로 막고 과감하게 스트로크하세요.' },
+  { key: 'pinch', name: '피킹 하모닉스', desc: '피킹 직후 엄지 옆면이 줄을 살짝 스치게 해 "삑" 하는 고음을 내는 주법. 악보 표기: P.H.',
+    tip: '피크를 짧게 잡고 치는 위치를 조금씩 옮겨 보세요. 드라이브가 걸려 있으면 소리가 잘 나요.' },
+  { key: 'sweep', name: '스윕 피킹', desc: '피크를 한 방향으로 쓸어내리듯 여러 줄을 한 음씩 이어 치는 주법.',
+    tip: '한 음을 낸 손가락은 바로 힘을 빼야 코드처럼 뭉치지 않아요.' },
+  { key: 'travis', name: '트래비스 피킹', desc: '엄지로 베이스 줄을 번갈아 치면서 나머지 손가락으로 멜로디를 얹는 핑거 주법.',
+    tip: '엄지 베이스가 저절로 될 때까지 먼저 반복하고 멜로디를 한 음씩 더하세요.' },
+  { key: 'arming', name: '아밍 (트레몰로 암)', desc: '브릿지의 암을 누르거나 당겨 음정을 흔드는 주법.',
+    tip: '연습 후에는 튜닝이 틀어지기 쉬우니 확인하세요. 암이 없는 기타에서는 쓸 수 없어요.' },
 ];
 const allTechs = () => TECHNIQUES.concat(state.customTechs || []);
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// Well-known songs per technique: [artist, title]
+const EXAMPLES = {
+  strum: [['Oasis', 'Wonderwall'], ['DAY6', '한 페이지가 될 수 있게']],
+  arpeggio: [['Scorpions', 'Still Loving You'], ['The Animals', 'House of the Rising Sun'], ['Metallica', 'Nothing Else Matters']],
+  finger: [['The Beatles', 'Blackbird'], ['Eric Clapton', 'Tears in Heaven']],
+  alternate: [['Al Di Meola', 'Race with Devil on Spanish Highway'], ['Paul Gilbert', 'Technical Difficulties']],
+  palm: [['Green Day', 'Basket Case'], ['Sum 41', 'Still Waiting'], ['Metallica', 'Master of Puppets']],
+  cutting: [['Goldfinger', 'Superman'], ['Chic', 'Le Freak'], ['Red Hot Chili Peppers', "Can't Stop"]],
+  hammer: [['Red Hot Chili Peppers', 'Snow (Hey Oh)'], ['AC/DC', 'Thunderstruck']],
+  pull: [['AC/DC', 'Thunderstruck'], ['Red Hot Chili Peppers', 'Snow (Hey Oh)']],
+  slide: [['Red Hot Chili Peppers', 'Scar Tissue'], ['Santana', 'Europa']],
+  bend: [['Scorpions', 'Still Loving You'], ['Pink Floyd', 'Comfortably Numb'], ['Eagles', 'Hotel California']],
+  vibrato: [['Scorpions', 'Still Loving You'], ['B.B. King', 'The Thrill Is Gone'], ['Gary Moore', 'Still Got the Blues']],
+  harmonics: [['Yes', 'Roundabout'], ['Metallica', 'Nothing Else Matters']],
+  barre: [['Radiohead', 'Creep'], ['Eagles', 'Hotel California']],
+  percussive: [['Andy McKee', 'Drifting'], ['Jon Gomm', 'Passionflower']],
+  tremolo: [['Dick Dale', 'Misirlou'], ['Van Halen', 'Eruption']],
+  tapping: [['Van Halen', 'Eruption'], ['Metallica', 'One']],
+  shuffle: [['Stevie Ray Vaughan', 'Pride and Joy'], ['Eric Clapton', 'Sweet Home Chicago']],
+  power: [['DAY6', '한 페이지가 될 수 있게'], ['Sum 41', 'Still Waiting'], ['Green Day', 'Basket Case'], ['Nirvana', 'Smells Like Teen Spirit']],
+  change: [['DAY6', '한 페이지가 될 수 있게'], ['Oasis', 'Wonderwall'], ['Eagles', 'Hotel California']],
+  melody: [['DAY6', '한 페이지가 될 수 있게']],
+  upstroke: [['Goldfinger', 'Superman'], ['Bob Marley', 'Three Little Birds']],
+  lhmute: [['Goldfinger', 'Superman'], ['Nirvana', 'Smells Like Teen Spirit'], ['Chic', 'Le Freak']],
+  mute: [["L'Arc-en-Ciel", "Driver's High"], ['Red Hot Chili Peppers', "Can't Stop"]],
+  staccato: [['Goldfinger', 'Superman']],
+  fast: [['Sum 41', 'Still Waiting'], ['Dick Dale', 'Misirlou']],
+  downpick: [['Metallica', 'Master of Puppets'], ['Ramones', 'Blitzkrieg Bop']],
+  gallop: [['Iron Maiden', 'The Trooper'], ['Heart', 'Barracuda']],
+  lead: [['Scorpions', 'Still Loving You'], ['Sum 41', 'Still Waiting'], ['Eagles', 'Hotel California']],
+  leadpick: [["L'Arc-en-Ciel", "Driver's High"], ['Paul Gilbert', 'Technical Difficulties']],
+  legato: [['Scorpions', 'Still Loving You'], ['Joe Satriani', 'Always with Me, Always with You']],
+  riff: [["L'Arc-en-Ciel", "Driver's High"], ['Deep Purple', 'Smoke on the Water'], ['Nirvana', 'Smells Like Teen Spirit']],
+  doublestop: [["L'Arc-en-Ciel", "Driver's High"], ['Chuck Berry', 'Johnny B. Goode'], ['Jimi Hendrix', 'Little Wing']],
+  cross: [["L'Arc-en-Ciel", "Driver's High"], ["Guns N' Roses", "Sweet Child O' Mine"]],
+  octave: [['Wes Montgomery', "Bumpin' on Sunset"], ['Jimi Hendrix', 'Third Stone from the Sun']],
+  pinch: [['ZZ Top', 'La Grange'], ['Ozzy Osbourne', 'No More Tears']],
+  sweep: [['Yngwie Malmsteen', 'Arpeggios from Hell']],
+  travis: [['Kansas', 'Dust in the Wind'], ['Fleetwood Mac', 'Landslide']],
+  arming: [['Van Halen', 'Eruption'], ['Jeff Beck', 'Where Were You']],
+};
+// Song data (first five supplied by the user); filled in once when a list title matches
+const PRESETS = [
+  { song: ['DAY6', '한 페이지가 될 수 있게'], level: 5, techs: ['strum', 'power', 'change', 'melody'], focus: '밝고 경쾌한 리듬감' },
+  { song: ['Goldfinger', 'Superman'], level: 6, techs: ['upstroke', 'cutting', 'lhmute', 'staccato'], focus: '엇박자 리듬, 빠른 손 압력 조절' },
+  { song: ['Sum 41', 'Still Waiting'], level: 6, techs: ['power', 'palm', 'fast', 'lead'], focus: '고속 리듬, 오른손 지구력' },
+  { song: ['Scorpions', 'Still Loving You'], level: 8, techs: ['arpeggio', 'bend', 'vibrato', 'legato', 'lead'], focus: '음정 정확도, 감정 표현' },
+  { song: ["L'Arc-en-Ciel", "Driver's High"], level: 8, techs: ['riff', 'doublestop', 'cross', 'mute', 'leadpick'], focus: '정확한 운지와 양손 싱크' },
+  // The songs below are general estimates, not taken from a score
+  { song: ['버스커버스커', '첫사랑'], level: 4, techs: ['strum', 'arpeggio', 'change'], focus: '부드러운 강약 조절, 끊김 없는 코드 전환' },
+  { song: ['DAY6', '나만 슬픈 엔딩'], level: 5, techs: ['arpeggio', 'strum', 'power', 'change'], focus: '잔잔한 부분과 후렴의 강약 대비' },
+  { song: ['Green Day', 'Basket Case'], level: 4, techs: ['power', 'palm', 'downpick', 'change'], focus: '팜뮤트 강약, 빠른 파워코드 이동' },
+  { song: ['Muse', 'Hysteria'], level: 8, techs: ['riff', 'alternate', 'fast', 'cross', 'mute'], focus: '고른 16분음표 피킹, 양손 지구력' },
+  { song: ['Nirvana', 'Smells Like Teen Spirit'], level: 4, techs: ['power', 'riff', 'strum', 'lhmute', 'bend'], focus: '뮤트 스트로크 리듬, 절과 후렴의 강약 대비' },
+  { song: ['체리필터', '낭만고양이'], level: 5, techs: ['power', 'palm', 'strum', 'riff'], focus: '경쾌한 리듬 유지, 깔끔한 뮤트' },
+  { song: ['버즈', '나에게로 떠나는 여행'], level: 6, techs: ['power', 'palm', 'riff', 'lead'], focus: '속도감 있는 리듬, 솔로 음정과 타이밍' },
+];
+const norm = t => String(t).toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+const isSong = (it, [artist, title]) => { const n = norm(it.title); return n.includes(norm(artist)) && n.includes(norm(title)); };
+// once per song (it.preset), so later edits by the user are never overwritten
+function applyPresets() {
+  let changed = false;
+  state.items.forEach(it => {
+    if (it.preset) return;
+    const p = PRESETS.find(x => isSong(it, x.song)); if (!p) return;
+    it.techs = [...new Set([...(it.techs || []), ...p.techs])];
+    if (!it.level) it.level = p.level;
+    if (!it.focus) it.focus = p.focus;
+    it.preset = true; changed = true;
+  });
+  if (changed) save();
+}
+
+let findKey = null;
+const findBody = document.getElementById('findBody');
+function renderFind() {
+  const songsOf = key => state.items.filter(it => (it.techs || []).includes(key));
+  let html = '<p class="hint" style="margin-bottom:8px">기법을 누르면 해당하는 곡이 나와요. 숫자는 내 목록에 있는 곡 수예요.</p><div class="chips">' +
+    allTechs().map(t => {
+      const n = songsOf(t.key).length;
+      return `<button class="chip ${t.key === findKey ? 'on' : ''}" data-find="${esc(t.key)}">${esc(t.name)}${n ? ` <small>${n}</small>` : ''}</button>`;
+    }).join('') + '</div>';
+  const t = allTechs().find(x => x.key === findKey);
+  if (t) {
+    const mine = songsOf(t.key);
+    const ex = (EXAMPLES[t.key] || []).filter(e => !mine.some(it => isSong(it, e)));
+    html += `<div class="tech-item"><b>${esc(t.name)}</b><p>${esc(t.desc)}</p>
+      <div class="find-sec">▶ 내 목록의 곡 (누르면 재생)</div>` +
+      (mine.length ? '<div class="chips">' + mine.map(it =>
+        `<button class="song-link mine" data-song="${esc(it.id)}">${esc(it.title)}${it.level ? ` <small>난이도 ${it.level}</small>` : ''}</button>`).join('') + '</div>'
+        : '<p class="hint">아직 없어요. 곡을 고르고 위의 <b>기법 선택</b>에서 이 기법을 표시하면 여기에 나와요.</p>') +
+      (ex.length ? '<div class="find-sec">추천 곡 (내 목록에 있으면 재생, 없으면 유튜브 검색 ↗)</div><div class="chips">' + ex.map(e => {
+        const own = state.items.find(it => isSong(it, e));
+        return own ? `<button class="song-link" data-song="${esc(own.id)}">▶ ${esc(e.join(' - '))} <small>내 목록</small></button>` :
+        `<a class="song-link" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(e.join(' ') + ' guitar')}">${esc(e.join(' - '))}</a>`;
+      }).join('') + '</div>' : '') +
+      '</div>';
+  }
+  findBody.innerHTML = html;
+}
+findBody.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.find) { findKey = findKey === b.dataset.find ? null : b.dataset.find; renderFind(); }
+  else if (b.dataset.song) play(state.items.findIndex(x => x.id === b.dataset.song));
+});
+
 let techEditing = false;
 const techBody = document.getElementById('techBody'), techEditBtn = document.getElementById('techEditBtn');
 
 function renderTech() {
+  renderFind();
   const it = state.items[currentIndex];
   techEditBtn.style.display = it ? '' : 'none';
   if (!it) { techEditing = false; techBody.innerHTML = '<p class="hint">곡을 선택하면 그 곡의 연주 기법과 설명을 볼 수 있어요.</p>'; return; }
   techEditBtn.textContent = techEditing ? '완료' : '기법 선택';
   techEditBtn.classList.toggle('active', techEditing);
   const sel = new Set(it.techs || []);
-  let html = '';
+  let html = `<div class="song-info"><label>난이도 <select id="level"><option value="">-</option>${
+    Array.from({ length: 10 }, (_, i) => `<option value="${i + 1}" ${it.level === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('')
+  }</select> / 10</label><span>중점 연습</span><input id="focus" placeholder="예: 엇박자 리듬, 오른손 지구력" value="${esc(it.focus || '')}"></div>`;
   if (techEditing) {
     html += '<p class="hint" style="margin-bottom:8px">이 곡에 쓰이는 기법을 눌러서 선택하세요. 다시 누르면 해제돼요.</p><div class="chips">' +
       allTechs().map(t => {
@@ -783,7 +956,7 @@ function renderTech() {
   const chosen = allTechs().filter(t => sel.has(t.key));
   if (chosen.length) {
     html += '<div class="tech-list">' + chosen.map(t => `
-      <div class="tech-item"><b>${esc(t.name)}</b>
+      <div class="tech-item"><button class="small find" data-find="${esc(t.key)}">해당 곡 보기</button><b>${esc(t.name)}</b>
         <p>${esc(t.desc)}</p>${t.tip ? `<p class="tip">💡 ${esc(t.tip)}</p>` : ''}</div>`).join('') + '</div>';
   } else if (!techEditing) {
     html += '<p class="hint">아직 선택한 기법이 없어요. 오른쪽 위 <b>기법 선택</b>을 눌러 추가하세요.</p>';
@@ -797,6 +970,11 @@ techEditBtn.onclick = () => { techEditing = !techEditing; renderTech(); };
 techBody.addEventListener('click', e => {
   const it = state.items[currentIndex]; if (!it) return;
   const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.find) {
+    findKey = b.dataset.find; renderFind();
+    document.getElementById('findCard').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    return;
+  }
   if (b.dataset.tech) {
     const sel = new Set(it.techs || []);
     sel.has(b.dataset.tech) ? sel.delete(b.dataset.tech) : sel.add(b.dataset.tech);
@@ -817,9 +995,17 @@ techBody.addEventListener('click', e => {
   save(); renderTech();
 });
 techBody.addEventListener('input', e => {
-  if (e.target.id !== 'memo') return;
   const it = state.items[currentIndex]; if (!it) return;
-  it.memo = e.target.value; save();
+  if (e.target.id === 'memo') it.memo = e.target.value;
+  else if (e.target.id === 'focus') it.focus = e.target.value;
+  else return;
+  save();
+});
+techBody.addEventListener('change', e => {
+  const it = state.items[currentIndex];
+  if (!it || e.target.id !== 'level') return;
+  it.level = +e.target.value || null;
+  save(); render();
 });
 
 // ---------- Backup ----------
@@ -843,6 +1029,9 @@ document.getElementById('importFile').onchange = async e => {
         if (Number.isFinite(x.partGoal)) it.partGoal = x.partGoal;
         if (Array.isArray(x.techs)) it.techs = x.techs.map(String);
         if (typeof x.memo === 'string') it.memo = x.memo;
+        if (typeof x.focus === 'string') it.focus = x.focus;
+        if (Number.isInteger(x.level) && x.level >= 1 && x.level <= 10) it.level = x.level;
+        if (x.preset) it.preset = true;
         return it;
       });
     if (!items.length) throw new Error();
