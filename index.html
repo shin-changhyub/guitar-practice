@@ -96,6 +96,29 @@
   .goals input { width: 52px; padding: 3px 5px; text-align: center; }
   .side .hint { color: var(--muted); font-size: 13px; line-height: 1.6; }
   ol.list li .dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; background: transparent; border: 1px solid var(--line); }
+  /* count-in overlay */
+  .countdown { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center;
+               background: rgba(0,0,0,.65); cursor: pointer; z-index: 2; }
+  .countdown .num { font-size: 120px; font-weight: 800; color: var(--accent); line-height: 1; }
+  .countdown .sub { color: var(--muted); margin-top: 12px; font-size: 14px; }
+  /* techniques */
+  .tech-card { margin-top: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  .tech-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .tech-head h3 { flex: 1; margin: 0; font-size: 15px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .chip { border-radius: 999px; font-size: 13px; padding: 4px 11px; }
+  .chip.on { background: var(--accent); border-color: var(--accent); color: #1a1a1a; font-weight: 600; }
+  .chip-wrap { display: inline-flex; gap: 2px; }
+  .chip-del { border-radius: 999px; font-size: 11px; padding: 2px 7px; color: var(--danger); }
+  .tech-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 8px; }
+  .tech-item { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 9px 11px; }
+  .tech-item b { color: var(--accent); font-size: 14px; }
+  .tech-item p { margin: 5px 0 0; font-size: 13px; color: #c9ccd3; line-height: 1.6; }
+  .tech-item p.tip { color: var(--muted); }
+  .memo { width: 100%; min-height: 54px; margin-top: 10px; font: inherit; font-size: 13px; color: var(--text); background: var(--bg);
+          border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; resize: vertical; }
+  .memo:focus { outline: none; border-color: var(--accent); }
+  .tech-card .hint { color: var(--muted); font-size: 13px; margin: 0; }
   kbd { background: var(--panel2); border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; font-size: 11px; }
 </style>
 </head>
@@ -127,6 +150,10 @@
     <div class="player-wrap">
       <div id="player"></div>
       <div class="placeholder" id="placeholder">왼쪽 목록에서 곡을 클릭하면 여기서 재생됩니다.</div>
+      <div class="countdown" id="countdown" title="클릭하면 카운트 취소">
+        <div class="num" id="countNum"></div>
+        <div class="sub">준비하세요 · 클릭하거나 Space를 누르면 취소</div>
+      </div>
     </div>
     <div class="now" id="nowTitle"></div>
 
@@ -149,14 +176,26 @@
       <div class="group">
         <button id="autoNextBtn" title="영상이 끝나면 다음 곡 자동 재생">끝나면 다음 곡</button>
       </div>
+      <div class="group" id="countGroup">
+        <span class="label">재생 전 카운트</span>
+        <button id="countSoundBtn" title="카운트 소리 켜기/끄기">🔔</button>
+      </div>
     </div>
+
+    <section class="tech-card" id="techCard">
+      <div class="tech-head">
+        <h3>🎼 연주 기법</h3>
+        <button class="small" id="techEditBtn">기법 선택</button>
+      </div>
+      <div id="techBody"></div>
+    </section>
 
     <div class="notice" id="notice"></div>
 
     <div class="help">
       · 목록 항목을 <b>드래그</b>하거나 ▲▼ 버튼으로 순서를 바꿀 수 있어요. ✎ 제목 수정, ✕ 삭제.<br>
       · 목록은 이 브라우저에 자동 저장됩니다. 다른 컴퓨터/브라우저로 옮길 땐 <b>백업 저장 → 백업 불러오기</b>를 쓰세요.<br>
-      · 단축키: <kbd>Space</kbd> 재생/일시정지 · <kbd>←</kbd>/<kbd>→</kbd> 5초 이동 · <kbd>0</kbd> 처음부터 · <kbd>N</kbd> 다음 곡 · <kbd>P</kbd> 이전 곡 · <kbd>[</kbd>/<kbd>]</kbd> A/B 지정<br>
+      · 단축키: <kbd>Space</kbd> 재생(카운트 후)/일시정지 · <kbd>←</kbd>/<kbd>→</kbd> 5초 이동 · <kbd>0</kbd> 처음부터 · <kbd>N</kbd> 다음 곡 · <kbd>P</kbd> 이전 곡 · <kbd>[</kbd>/<kbd>]</kbd> A/B 지정<br>
       · 연습 기록: 오른쪽 달력에서 날짜를 고르고(기본은 오늘) 전곡/부분 연습 횟수를 + − 로 기록하세요. 지난 날짜도 고칠 수 있어요.
     </div>
    </div>
@@ -191,9 +230,9 @@ let loopA = null, loopB = null, loopTimer = null;
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(STORE_KEY));
-    if (s && Array.isArray(s.items)) return Object.assign({ autoNext: false, speed: 1, log: {}, calMode: 'song' }, s);
+    if (s && Array.isArray(s.items)) return Object.assign({ autoNext: false, speed: 1, log: {}, calMode: 'song', countIn: 0, countSound: true, customTechs: [] }, s);
   } catch (e) {}
-  return { items: [], autoNext: false, speed: 1, log: {}, calMode: 'song' };
+  return { items: [], autoNext: false, speed: 1, log: {}, calMode: 'song', countIn: 0, countSound: true, customTechs: [] };
 }
 function save() { localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -240,7 +279,7 @@ function render() {
   listEl.innerHTML = '';
   if (!state.items.length) {
     listEl.innerHTML = '<div class="empty">아직 등록된 영상이 없어요.<br>위에 유튜브 링크를 붙여넣고 <b>추가</b>를 누르세요.</div>';
-    renderSide();
+    renderTech(); renderSide();
     return;
   }
   state.items.forEach((it, i) => {
@@ -267,7 +306,7 @@ function render() {
     }
     listEl.appendChild(li);
   });
-  renderSide();
+  renderTech(); renderSide();
 }
 
 listEl.addEventListener('click', e => {
@@ -346,7 +385,7 @@ window.onYouTubeIframeAPIReady = function () {
     events: {
       onReady: () => { playerReady = true; if (pendingId !== null) { const i = pendingId; pendingId = null; play(i); } },
       onStateChange: e => {
-        if (e.data === YT.PlayerState.PLAYING) player.setPlaybackRate(state.speed);
+        if (e.data === YT.PlayerState.PLAYING) { player.setPlaybackRate(state.speed); if (countTimer) cancelCount(); }
         if (e.data === YT.PlayerState.ENDED && state.autoNext && loopA === null) next();
       },
       onError: e => {
@@ -371,9 +410,15 @@ function play(i) {
   hideNotice();
   render(); showNow();
   document.getElementById('placeholder').style.display = 'none';
+  cancelCount();
   if (!playerReady) { pendingId = i; return; }
   const it = state.items[i];
-  player.loadVideoById({ videoId: it.videoId, startSeconds: it.start || 0 });
+  if (state.countIn) {
+    player.cueVideoById({ videoId: it.videoId, startSeconds: it.start || 0 });
+    startPlayback();
+  } else {
+    player.loadVideoById({ videoId: it.videoId, startSeconds: it.start || 0 });
+  }
 }
 function showNow() {
   const it = state.items[currentIndex];
@@ -385,8 +430,67 @@ document.getElementById('nextBtn').onclick = next;
 document.getElementById('prevBtn').onclick = prev;
 function restart() {
   if (!playerReady || currentIndex < 0) return;
-  player.seekTo(0, true);
-  player.playVideo();
+  if (state.countIn) {
+    // re-cue at 0 so the video waits (paused) during the count
+    player.cueVideoById({ videoId: state.items[currentIndex].videoId, startSeconds: 0 });
+    startPlayback();
+  } else {
+    cancelCount();
+    player.seekTo(0, true);
+    player.playVideo();
+  }
+}
+
+// ---------- Count-in before playback ----------
+const COUNTS = [0, 3, 5, 10];
+let countTimer = null, audioCtx = null;
+const cdEl = document.getElementById('countdown'), cdNum = document.getElementById('countNum');
+function beep(final) {
+  if (!state.countSound) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain(), t = audioCtx.currentTime;
+    o.frequency.value = final ? 1320 : 880;
+    g.gain.setValueAtTime(0.25, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + (final ? 0.3 : 0.12));
+    o.connect(g).connect(audioCtx.destination);
+    o.start(t); o.stop(t + 0.32);
+  } catch (e) {}
+}
+function cancelCount() {
+  clearInterval(countTimer); countTimer = null;
+  cdEl.style.display = 'none';
+}
+// play now, or after the count-in if one is set
+function startPlayback() {
+  cancelCount();
+  if (!state.countIn) { player.playVideo(); return; }
+  let n = state.countIn;
+  const show = () => { cdNum.textContent = n; beep(false); };
+  cdEl.style.display = 'flex'; show();
+  countTimer = setInterval(() => {
+    if (--n > 0) return show();
+    cancelCount(); beep(true); player.playVideo();
+  }, 1000);
+}
+cdEl.onclick = cancelCount;
+
+const countGroup = document.getElementById('countGroup');
+const soundBtn = document.getElementById('countSoundBtn');
+COUNTS.forEach(c => {
+  const b = document.createElement('button');
+  b.textContent = c ? c + '초' : '끔';
+  b.dataset.count = c;
+  b.title = c ? `재생 전에 ${c}초 카운트` : '카운트 없이 바로 재생';
+  b.onclick = () => { state.countIn = c; save(); updateCountUI(); };
+  countGroup.insertBefore(b, soundBtn);
+});
+soundBtn.onclick = () => { state.countSound = !state.countSound; save(); updateCountUI(); };
+function updateCountUI() {
+  countGroup.querySelectorAll('[data-count]').forEach(b => b.classList.toggle('active', +b.dataset.count === state.countIn));
+  soundBtn.textContent = state.countSound ? '🔔' : '🔕';
+  soundBtn.classList.toggle('active', state.countSound && state.countIn > 0);
 }
 document.getElementById('restartBtn').onclick = restart;
 
@@ -434,7 +538,7 @@ function hideNotice() { document.getElementById('notice').style.display = 'none'
 
 // keyboard shortcuts
 document.addEventListener('keydown', e => {
-  if (e.target.tagName === 'INPUT' || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key;
   if (k === 'n' || k === 'N') next();
   else if (k === 'p' || k === 'P') prev();
@@ -442,7 +546,12 @@ document.addEventListener('keydown', e => {
   else if (k === ']') setB();
   else if (!playerReady || currentIndex < 0) return;
   else if (k === '0' || e.code === 'Digit0' || e.code === 'Numpad0') { e.preventDefault(); restart(); }
-  else if (k === ' ') { e.preventDefault(); player.getPlayerState() === YT.PlayerState.PLAYING ? player.pauseVideo() : player.playVideo(); }
+  else if (k === ' ') {
+    e.preventDefault();
+    if (countTimer) cancelCount();
+    else if (player.getPlayerState() === YT.PlayerState.PLAYING) player.pauseVideo();
+    else startPlayback();
+  }
   else if (k === 'ArrowLeft') { e.preventDefault(); player.seekTo(Math.max(0, player.getCurrentTime() - 5), true); }
   else if (k === 'ArrowRight') { e.preventDefault(); player.seekTo(player.getCurrentTime() + 5, true); }
 });
@@ -613,9 +722,109 @@ trackerEl.addEventListener('change', e => {
   save(); render();
 });
 
+// ---------- Playing techniques ----------
+const TECHNIQUES = [
+  { key: 'strum', name: '스트로크', desc: '피크나 손가락으로 여러 줄을 한 번에 위아래로 긁어 코드를 연주하는 주법.',
+    tip: '팔은 박자에 맞춰 계속 위아래로 흔들고, 소리를 낼 때만 줄에 닿게(헛스윙) 하면 리듬이 안정돼요.' },
+  { key: 'arpeggio', name: '아르페지오', desc: '코드를 잡은 채 줄을 하나씩 순서대로 튕겨 펼쳐서 연주하는 주법.',
+    tip: '코드를 먼저 다 잡아 두고, 앞에 친 음이 끊기지 않고 계속 울리도록 손가락을 지판에 유지하세요.' },
+  { key: 'finger', name: '핑거스타일', desc: '피크 없이 엄지(베이스)와 검지·중지·약지(멜로디·반주)로 베이스와 멜로디를 동시에 연주하는 주법.',
+    tip: '엄지는 4~6번 줄, 나머지 손가락은 1~3번 줄 담당이 기본이에요. 엄지 베이스를 일정하게 유지하는 연습부터 하세요.' },
+  { key: 'alternate', name: '얼터네이트 피킹', desc: '다운(↓)과 업(↑)을 번갈아 가며 한 음씩 치는 피킹.',
+    tip: '줄을 옮겨도 다운-업 순서를 지키세요. 메트로놈에 맞춰 느린 속도에서 시작해 조금씩 올리세요.' },
+  { key: 'palm', name: '팜 뮤트', desc: '피킹하는 손 날(새끼손가락 쪽 손바닥)을 브릿지 근처 줄에 살짝 얹어 둔탁하고 짧은 소리를 내는 주법.',
+    tip: '브릿지에서 멀어질수록 소리가 더 먹먹해져요. 손 위치를 조금씩 옮기며 원하는 정도를 찾으세요.' },
+  { key: 'cutting', name: '커팅 (뮤트 스트로크)', desc: '줄을 눌러 소리를 죽인 채 스트로크해 "착" 하는 타악기 같은 소리를 내는 주법.',
+    tip: '주로 2·4박에 넣어 스네어 드럼 역할을 해요. 왼손 힘을 살짝 빼거나 오른손 바닥으로 줄을 덮어서 내요.' },
+  { key: 'hammer', name: '해머링 온', desc: '오른손으로 치지 않고 왼손 손가락을 지판에 망치처럼 내리쳐 더 높은 음을 내는 주법. 악보 표기: H',
+    tip: '프렛 바로 뒤를 손끝으로 빠르고 강하게 내리치세요. 앞 음과 볼륨이 비슷하게 나면 성공이에요.' },
+  { key: 'pull', name: '풀링 오프', desc: '누르고 있던 손가락을 줄을 살짝 뜯듯이 떼어 더 낮은 음(또는 개방현)을 내는 주법. 악보 표기: P',
+    tip: '그냥 떼면 소리가 작아요. 손가락을 바닥 쪽으로 살짝 걸어 튕기듯 떼고, 낮은 음 자리는 미리 눌러 두세요.' },
+  { key: 'slide', name: '슬라이드', desc: '줄을 누른 채 손가락을 다른 프렛까지 미끄러뜨려 음을 이어서 바꾸는 주법. 악보 표기: S 또는 /, \\',
+    tip: '이동하는 동안 누르는 힘을 유지해야 소리가 끊기지 않아요. 너무 세게 누르면 오히려 느려져요.' },
+  { key: 'bend', name: '벤딩 (초킹)', desc: '누른 줄을 위나 아래로 밀어 음정을 올리는 주법. 반음(1/2)·온음(Full) 벤딩이 많이 쓰여요.',
+    tip: '손가락 2~3개를 함께 써서 미세요. 목표 음을 먼저 프렛으로 짚어 들어 보고 귀로 맞추면 음정이 정확해져요.' },
+  { key: 'vibrato', name: '비브라토', desc: '음을 누른 상태에서 줄을 규칙적으로 흔들어 음정을 살짝 떨리게 해 소리를 풍부하게 만드는 주법. 악보 표기: ~~~',
+    tip: '손가락보다 손목을 돌리는 힘으로 흔드세요. 일정한 속도와 폭을 유지하는 게 핵심이에요.' },
+  { key: 'harmonics', name: '하모닉스', desc: '줄을 누르지 않고 12·7·5프렛 바로 위에 손가락을 살짝 대기만 한 채 쳐서 종소리 같은 맑은 소리를 내는 주법.',
+    tip: '프렛 사이가 아니라 프렛 금속 바로 위에 대고, 친 직후 손가락을 떼면 소리가 더 길게 울려요.' },
+  { key: 'barre', name: '바레 코드 (하이코드)', desc: '검지 하나로 여러 줄을 한꺼번에 눌러 코드를 잡는 방법. F, Bm 코드 등.',
+    tip: '검지 옆면(엄지 쪽으로 살짝 굴린 면)을 쓰고, 손가락 힘보다 팔 무게로 당기세요. 한 줄씩 쳐서 안 나는 줄을 찾으세요.' },
+  { key: 'percussive', name: '퍼커시브', desc: '손바닥·엄지로 줄이나 기타 몸통을 쳐서 드럼 같은 소리를 섞는 주법.',
+    tip: '엄지 옆면으로 저음 줄 쪽을 치면 킥, 손바닥으로 줄을 때리면 스네어 느낌이 나요. 느린 박자에서 소리부터 익히세요.' },
+  { key: 'tremolo', name: '트레몰로 피킹', desc: '한 음을 아주 빠르게 다운-업으로 반복해 길게 이어지는 소리처럼 들리게 하는 주법.',
+    tip: '손목 힘을 빼고 동작을 작게 하세요. 16분음표로 고르게 치는 연습부터 하고 속도를 올리세요.' },
+  { key: 'tapping', name: '태핑', desc: '오른손 손가락으로 지판을 두드려 음을 내고, 왼손 해머링·풀링과 섞어 빠른 프레이즈를 만드는 주법. 악보 표기: T',
+    tip: '안 쓰는 손가락으로 다른 줄을 덮어 잡음을 막으세요. 오른손도 풀링 오프처럼 살짝 뜯으며 떼세요.' },
+  { key: 'shuffle', name: '셔플 (스윙) 리듬', desc: '8분음표를 "따~다, 따~다"처럼 길게-짧게 튕기듯 연주하는 리듬. 블루스·컨트리에서 자주 써요.',
+    tip: '한 박을 셋잇단음표 셋으로 나누고 1번째와 3번째만 친다고 생각하며 연습하세요.' },
+];
+const allTechs = () => TECHNIQUES.concat(state.customTechs || []);
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+let techEditing = false;
+const techBody = document.getElementById('techBody'), techEditBtn = document.getElementById('techEditBtn');
+
+function renderTech() {
+  const it = state.items[currentIndex];
+  techEditBtn.style.display = it ? '' : 'none';
+  if (!it) { techEditing = false; techBody.innerHTML = '<p class="hint">곡을 선택하면 그 곡의 연주 기법과 설명을 볼 수 있어요.</p>'; return; }
+  techEditBtn.textContent = techEditing ? '완료' : '기법 선택';
+  techEditBtn.classList.toggle('active', techEditing);
+  const sel = new Set(it.techs || []);
+  let html = '';
+  if (techEditing) {
+    html += '<p class="hint" style="margin-bottom:8px">이 곡에 쓰이는 기법을 눌러서 선택하세요. 다시 누르면 해제돼요.</p><div class="chips">' +
+      allTechs().map(t => {
+        const chip = `<button class="chip ${sel.has(t.key) ? 'on' : ''}" data-tech="${esc(t.key)}">${esc(t.name)}</button>`;
+        return t.custom ? `<span class="chip-wrap">${chip}<button class="chip-del" data-deltech="${esc(t.key)}" title="직접 추가한 기법 삭제">✕</button></span>` : chip;
+      }).join('') +
+      '<button class="chip" id="addTechBtn">＋ 직접 추가</button></div>';
+  }
+  const chosen = allTechs().filter(t => sel.has(t.key));
+  if (chosen.length) {
+    html += '<div class="tech-list">' + chosen.map(t => `
+      <div class="tech-item"><b>${esc(t.name)}</b>
+        <p>${esc(t.desc)}</p>${t.tip ? `<p class="tip">💡 ${esc(t.tip)}</p>` : ''}</div>`).join('') + '</div>';
+  } else if (!techEditing) {
+    html += '<p class="hint">아직 선택한 기법이 없어요. 오른쪽 위 <b>기법 선택</b>을 눌러 추가하세요.</p>';
+  }
+  html += '<textarea class="memo" id="memo" placeholder="곡 메모 (예: 카포 2프렛, 2절 솔로 7프렛 벤딩 주의)"></textarea>';
+  techBody.innerHTML = html;
+  techBody.querySelector('#memo').value = it.memo || '';
+}
+
+techEditBtn.onclick = () => { techEditing = !techEditing; renderTech(); };
+techBody.addEventListener('click', e => {
+  const it = state.items[currentIndex]; if (!it) return;
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.tech) {
+    const sel = new Set(it.techs || []);
+    sel.has(b.dataset.tech) ? sel.delete(b.dataset.tech) : sel.add(b.dataset.tech);
+    it.techs = [...sel];
+  } else if (b.dataset.deltech) {
+    const t = state.customTechs.find(x => x.key === b.dataset.deltech);
+    if (!t || !confirm(`직접 추가한 기법 "${t.name}"을(를) 삭제할까요? 모든 곡에서 빠져요.`)) return;
+    state.customTechs = state.customTechs.filter(x => x !== t);
+    state.items.forEach(x => { if (x.techs) x.techs = x.techs.filter(k => k !== t.key); });
+  } else if (b.id === 'addTechBtn') {
+    const name = (prompt('추가할 기법 이름 (예: 트래비스 피킹)') || '').trim(); if (!name) return;
+    const desc = (prompt(`"${name}" 설명`) || '').trim();
+    const tip = (prompt('연습 팁 (없으면 비워 두세요)') || '').trim();
+    const t = { key: 'c_' + uid(), name, desc: desc || '(설명 없음)', tip, custom: true };
+    state.customTechs.push(t);
+    it.techs = [...(it.techs || []), t.key];
+  } else return;
+  save(); renderTech();
+});
+techBody.addEventListener('input', e => {
+  if (e.target.id !== 'memo') return;
+  const it = state.items[currentIndex]; if (!it) return;
+  it.memo = e.target.value; save();
+});
+
 // ---------- Backup ----------
 document.getElementById('exportBtn').onclick = () => {
-  const blob = new Blob([JSON.stringify({ items: state.items, log: state.log }, null, 2)], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify({ items: state.items, log: state.log, customTechs: state.customTechs }, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = `기타연습목록_${new Date().toISOString().slice(0, 10)}.json`;
@@ -632,18 +841,22 @@ document.getElementById('importFile').onchange = async e => {
         const it = { id: x.id || uid(), videoId: x.videoId, start: +x.start || 0, title: String(x.title || x.videoId) };
         if (Number.isFinite(x.fullGoal)) it.fullGoal = x.fullGoal;
         if (Number.isFinite(x.partGoal)) it.partGoal = x.partGoal;
+        if (Array.isArray(x.techs)) it.techs = x.techs.map(String);
+        if (typeof x.memo === 'string') it.memo = x.memo;
         return it;
       });
     if (!items.length) throw new Error();
     if (state.items.length && !confirm(`현재 목록(${state.items.length}개)을 백업 파일 목록(${items.length}개)으로 바꿀까요?`)) return;
     state.items = items;
     if (data.log && typeof data.log === 'object') state.log = data.log;  // old backups have no log: keep current
+    if (Array.isArray(data.customTechs)) state.customTechs = data.customTechs
+      .filter(t => t && t.key && t.name).map(t => ({ key: String(t.key), name: String(t.name), desc: String(t.desc || ''), tip: String(t.tip || ''), custom: true }));
     currentIndex = -1; save(); render(); showNow();
   } catch (err) { alert('백업 파일을 읽지 못했어요.'); }
   e.target.value = '';
 };
 
-render(); updateSpeedUI(); updateAutoUI();
+render(); updateSpeedUI(); updateAutoUI(); updateCountUI();
 </script>
 </body>
 </html>
